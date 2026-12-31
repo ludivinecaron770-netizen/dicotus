@@ -510,6 +510,11 @@
       .key { height: 39px; font-size: 13px; }
       .guess-actions button { flex: 1; }
     }
+    
+    .history-separator {
+      border-top: 3px solid #2697c0;
+      margin: 12px 0;
+    }
   </style>
 </head>
 
@@ -1131,51 +1136,82 @@
      HISTORIQUE DES PROPOSITIONS
      ============================================================ */
 
-  function renderGuessHistory() {
+	function renderGuessHistory() {
 
-    guessHistory.innerHTML = "";
+	  guessHistory.innerHTML = "";
 
-    if (!guesses.length) {
-      const empty = document.createElement("div");
-      empty.className = "history-empty";
-      empty.textContent = "Aucune proposition pour le moment.";
-      guessHistory.appendChild(empty);
-      return;
-    }
+	  if (!guesses.length) {
+		const empty = document.createElement("div");
+		empty.className = "history-empty";
+		empty.textContent = "Aucune proposition pour le moment.";
+		guessHistory.appendChild(empty);
+		return;
+	  }
 
-    guesses.forEach((item, index) => {
+	  // Séparation des propositions
+	  const before = guesses
+		.filter(item => item.result === "before")
+		.sort((a, b) => a.word.localeCompare(b.word, "fr"));
 
-      const row = document.createElement("div");
-      row.className = "history-row";
+	  const after = guesses
+		.filter(item => item.result === "after")
+		.sort((a, b) => a.word.localeCompare(b.word, "fr"));
 
-      const number = document.createElement("span");
-      number.className = "history-number";
-      number.textContent = (index + 1) + ".";
+	  const correct = guesses.filter(item => item.result === "correct");
 
-      const word = document.createElement("span");
-      word.className = "history-word";
-      word.textContent = item.word;
+	  function ajouterLigne(item, index) {
 
-      const outcome = document.createElement("span");
-      outcome.className = "history-result " + item.result;
+		const row = document.createElement("div");
+		row.className = "history-row";
 
-      if (item.result === "before") {
-        outcome.textContent = "↑ AVANT";
-      }
-      else if (item.result === "after") {
-        outcome.textContent = "↓ APRÈS";
-      }
-      else if (item.result === "correct") {
-        outcome.textContent = "✓ TROUVÉ";
-      }
+		const number = document.createElement("span");
+		number.className = "history-number";
+		number.textContent = (index + 1) + ".";
 
-      row.appendChild(number);
-      row.appendChild(word);
-      row.appendChild(outcome);
+		const word = document.createElement("span");
+		word.className = "history-word";
+		word.textContent = item.word;
 
-      guessHistory.appendChild(row);
-    });
-  }
+		const outcome = document.createElement("span");
+		outcome.className = "history-result " + item.result;
+
+		if (item.result === "before") {
+		  outcome.textContent = "↑ AVANT";
+		} else if (item.result === "after") {
+		  outcome.textContent = "↓ APRÈS";
+		} else {
+		  outcome.textContent = "✓ TROUVÉ";
+		}
+
+		row.appendChild(number);
+		row.appendChild(word);
+		row.appendChild(outcome);
+
+		guessHistory.appendChild(row);
+	  }
+
+	  // AVANT
+	  before.forEach((item, index) => {
+		ajouterLigne(item, index);
+	  });
+
+	  // Séparation AVANT / APRÈS
+	  if (before.length > 0 && after.length > 0) {
+		const separator = document.createElement("div");
+		separator.className = "history-separator";
+		guessHistory.appendChild(separator);
+	  }
+
+	  // APRÈS
+	  after.forEach((item, index) => {
+		ajouterLigne(item, before.length + index);
+	  });
+
+	  // TROUVÉ
+	  correct.forEach((item, index) => {
+		ajouterLigne(item, before.length + after.length + index);
+	  });
+	}
 
   /* ============================================================
      MESSAGE
