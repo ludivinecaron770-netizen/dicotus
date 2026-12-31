@@ -1685,6 +1685,7 @@
 		const list = document.getElementById("today-results");
 		const emptyNote = document.getElementById("today-results-empty");
 		list.innerHTML = "";
+		emptyNote.style.display = "none";
 
     if (snapshot.empty) {
       emptyNote.style.display = "block";
