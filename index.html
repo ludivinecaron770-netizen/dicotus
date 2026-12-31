@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>📖 DicoTus</title>
+  <title>DicoTus</title>
 
   <style>
     * {
@@ -14,9 +14,8 @@
     body {
       margin: 0;
       font-family: Arial, sans-serif;
-	  background: #2697c0;
-      /* background: #f4f5f7; */
-	  color : #222;
+      background: #f4f5f7;
+      color: #222;
       --word-length: 5;
     }
 
@@ -41,7 +40,7 @@
     }
 
     .card {
-      background: #a7d9ec;
+      background: white;
       border-radius: 16px;
       padding: 20px;
       margin-bottom: 18px;
@@ -386,6 +385,64 @@
       font-weight: bold;
       color: #1976d2;
     }
+    
+	/* HISTORIQUE DES PROPOSITIONS */
+
+	.history-title {
+	  text-align: center;
+	  font-size: 23px;
+	  font-weight: bold;
+	  margin-bottom: 15px;
+	}
+
+	.history-empty {
+	  text-align: center;
+	  color: #777;
+	  padding: 10px 0;
+	  font-size: 14px;
+	}
+
+	.history-row {
+	  display: grid;
+	  grid-template-columns: 30px minmax(0, 1fr) auto;
+	  align-items: center;
+	  gap: 10px;
+	  padding: 10px 5px;
+	  border-bottom: 1px solid #eee;
+	}
+
+	.history-row:last-child {
+	  border-bottom: none;
+	}
+
+	.history-number {
+	  color: #777;
+	  font-size: 13px;
+	}
+
+	.history-word {
+	  font-weight: bold;
+	  letter-spacing: 1px;
+	  overflow-wrap: anywhere;
+	}
+
+	.history-result {
+	  font-size: 12px;
+	  font-weight: bold;
+	  text-align: right;
+	}
+
+	.history-result.before {
+	  color: #856404;
+	}
+
+	.history-result.after {
+	  color: #1e40af;
+	}
+
+	.history-result.correct {
+	  color: #176b2c;
+	}
 
     /* CLASSEMENT */
 
@@ -453,27 +510,6 @@
       .key { height: 39px; font-size: 13px; }
       .guess-actions button { flex: 1; }
     }
-
-    .today-result-row {
-      display: grid;
-      grid-template-columns: 1fr 90px 70px;
-      align-items: center;
-      padding: 10px 5px;
-      border-bottom: 1px solid #eee;
-    }
-    .today-result-row:last-child {
-      border-bottom: none;
-    }
-    .today-result-row .attempts-col {
-      text-align: center;
-      color: #666;
-      font-size: 14px;
-    }
-    .today-result-row .points-col {
-      text-align: right;
-      font-weight: bold;
-      color: #1976d2;
-    }
   </style>
 </head>
 
@@ -481,7 +517,7 @@
 
 <div class="container">
 
-  <h1>📖 DICO</h1>
+  <h1>DICO</h1>
   <div class="subtitle">Trouve le mot mystère</div>
 
   <!-- ========================= -->
@@ -581,14 +617,29 @@
       <div class="result-points" id="resultPoints"></div>
     </div>
 
-
     <!-- ========================= -->
-    <!-- CLASSEMENT DU MOIS EN COURS -->
+    <!-- HISTORIQUE DES PROPOSITIONS -->
+    <!-- ========================= -->
+
+    <div class="card" id="historyCard">
+      <div class="history-title">
+        📝 Historique des propositions
+      </div>
+
+      <div id="guessHistory">
+        <div class="history-empty">
+          Aucune proposition pour le moment.
+        </div>
+      </div>
+    </div>
+    
+    <!-- ========================= -->
+    <!-- CLASSEMENT -->
     <!-- ========================= -->
 
     <div class="card">
       <div class="leaderboard-title">
-        🏆 Classement du mois
+        🏆 Classement
       </div>
       <div id="leaderboard">
         <div class="loading">
@@ -596,31 +647,11 @@
         </div>
       </div>
     </div>
-
-    <!-- ========================= -->
-    <!-- RESULTATS DU JOUR -->
-    <!-- ========================= -->
-
+    
     <div class="card">
-      <!-- <h2 class="section-title">🥇 Résultats du jour</h2> -->
-	  <h2 class="leaderboard-title">🥇 Résultats du jour</h2>
+      <h2 class="section-title">Résultats du jour</h2>
       <div id="today-results"></div>
       <p class="empty-note" id="today-results-empty" style="display:none;">Personne n'a encore joué aujourd'hui.</p>
-    </div>
-
-    <!-- ========================= -->
-    <!-- CLASSEMENT DU MOIS PRECEDENT -->
-    <!-- ========================= -->
-
-    <div class="card">
-      <div class="leaderboard-title">
-        📅 Classement du mois précédent
-      </div>
-      <div id="lastMonthLeaderboard">
-        <div class="loading">
-          Chargement...
-        </div>
-      </div>
     </div>
 
   </div>
@@ -641,17 +672,17 @@
   import {
     getFirestore,
     doc,
-    getDoc,
-    setDoc,
-    updateDoc,
-    collection,
-    query,
-    where,
-    onSnapshot,
-    orderBy,
-    limit,
-    getDocs,
-    increment
+	getDoc,
+	setDoc,
+	updateDoc,
+	collection,
+	query,
+	where,
+	onSnapshot,
+	orderBy,
+	limit,
+	getDocs,
+	increment
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 
@@ -737,7 +768,8 @@
     document.getElementById("resultPoints");
   const leaderboard =
     document.getElementById("leaderboard");
-
+  const guessHistory =
+    document.getElementById("guessHistory");
 
   /* ============================================================
      NORMALISATION
@@ -928,18 +960,6 @@
 
 
   /* ============================================================
-     MOIS EN COURS (ex: "2026-10")
-     ============================================================ */
-
-  function getMonthId() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    return `${year}-${month}`;
-  }
-
-
-  /* ============================================================
      AFFICHAGE DATE
      ============================================================ */
 
@@ -1034,13 +1054,6 @@
     erase.textContent = "⌫";
     erase.addEventListener("click", eraseLetter);
     virtualKeyboard.appendChild(erase);
-
-    const valid = document.createElement("button");
-    valid.type = "button";
-    valid.className = "key action";
-    valid.textContent = "Ok";
-    valid.addEventListener("click", guessButton);
-    virtualKeyboard.appendChild(valid);
   }
 
   function renderGuessBoxes() {
@@ -1114,6 +1127,55 @@
     return currentGuess.join("");
   }
 
+  /* ============================================================
+     HISTORIQUE DES PROPOSITIONS
+     ============================================================ */
+
+  function renderGuessHistory() {
+
+    guessHistory.innerHTML = "";
+
+    if (!guesses.length) {
+      const empty = document.createElement("div");
+      empty.className = "history-empty";
+      empty.textContent = "Aucune proposition pour le moment.";
+      guessHistory.appendChild(empty);
+      return;
+    }
+
+    guesses.forEach((item, index) => {
+
+      const row = document.createElement("div");
+      row.className = "history-row";
+
+      const number = document.createElement("span");
+      number.className = "history-number";
+      number.textContent = (index + 1) + ".";
+
+      const word = document.createElement("span");
+      word.className = "history-word";
+      word.textContent = item.word;
+
+      const outcome = document.createElement("span");
+      outcome.className = "history-result " + item.result;
+
+      if (item.result === "before") {
+        outcome.textContent = "↑ AVANT";
+      }
+      else if (item.result === "after") {
+        outcome.textContent = "↓ APRÈS";
+      }
+      else if (item.result === "correct") {
+        outcome.textContent = "✓ TROUVÉ";
+      }
+
+      row.appendChild(number);
+      row.appendChild(word);
+      row.appendChild(outcome);
+
+      guessHistory.appendChild(row);
+    });
+  }
 
   /* ============================================================
      MESSAGE
@@ -1219,7 +1281,6 @@
       {
         pseudo: pseudo,
         date: getDateString(),
-        month: getMonthId(),
         wordLength: wordLength,
         attempts: attempts,
         guesses: guesses,
@@ -1258,6 +1319,7 @@
     const data = snapshot.data();
     attempts = data.attempts || 0;
     guesses = data.guesses || [];
+    renderGuessHistory();
     lowerBound = data.lowerBound || null;
     upperBound = data.upperBound || null;
     gameFinished = data.finished || false;
@@ -1275,48 +1337,6 @@
         "info");
     }
     return true;
-  }
-
-
-  /* ============================================================
-     RESET MENSUEL DU CLASSEMENT
-
-     On considère que le mois "vient de commencer" si aucun
-     document dicoResults n'existe encore pour ce mois. Dans ce
-     cas, avant que quiconque n'ait joué, on sauvegarde le total
-     de chaque joueur dans lastMonthTotalDicoPoints puis on
-     remet totalDicoPoints (et les stats associées) à 0.
-     ============================================================ */
-
-  async function hasAnyGameThisMonth() {
-    const resultsRef = collection(db, RESULTS_COLLECTION);
-    const q = query(
-      resultsRef,
-      where("month", "==", getMonthId()),
-      limit(1)
-    );
-    const snapshot = await getDocs(q);
-    return !snapshot.empty;
-  }
-
-  async function resetAllPlayersIfNeeded() {
-    const hasGame = await hasAnyGameThisMonth();
-    if (hasGame) return; // le mois a déjà commencé à être joué, rien à faire
-
-    const playersRef = collection(db, PLAYERS_COLLECTION);
-    const snapshot = await getDocs(playersRef);
-
-    const updates = snapshot.docs.map(docSnapshot => {
-      const data = docSnapshot.data();
-      return updateDoc(docSnapshot.ref, {
-        lastMonthTotalDicoPoints: data.totalDicoPoints || 0,
-        totalDicoPoints: 0,
-        dicoWins: 0,
-        dicoGames: 0
-      });
-    });
-
-    await Promise.all(updates);
   }
 
 
@@ -1389,6 +1409,7 @@
       );
     }
     loadLeaderboard();
+    startTodayResults();
   }
 
 
@@ -1502,6 +1523,7 @@
         word: guess,
         result: "correct"
       });
+      renderGuessHistory();
       lowerBound = guess;
       upperBound = guess;
       renderBoundsGrid();
@@ -1520,6 +1542,7 @@
         word: guess,
         result: "before"
       });
+      renderGuessHistory();
       setMessage(
         "AVANT le mot mystère",
         "before"
@@ -1532,6 +1555,7 @@
     else {
 	  upperBound = guess; 
 	  guesses.push({ word: guess,result: "after"});
+	  renderGuessHistory();
       setMessage(
         "APRÈS le mot mystère",
         "after"
@@ -1552,7 +1576,7 @@
   }
 
   /* ============================================================
-     CLASSEMENT DU MOIS EN COURS
+     CLASSEMENT
      ============================================================ */
   async function loadLeaderboard() {
     leaderboard.innerHTML = `<div class="loading">Chargement...</div>`;
@@ -1613,125 +1637,55 @@
          </div>`;
     }
   }
-
-
-  /* ============================================================
-     CLASSEMENT DU MOIS PRECEDENT
-     ============================================================ */
-  async function loadLastMonthLeaderboard() {
-    const lastMonthLeaderboard = document.getElementById("lastMonthLeaderboard");
-    lastMonthLeaderboard.innerHTML = `<div class="loading">Chargement...</div>`;
-    try {
-      const playersRef = collection(db, PLAYERS_COLLECTION);
-      const q = query(
-        playersRef,
-        orderBy("lastMonthTotalDicoPoints", "desc"),
-        limit(50)
-      );
-      const snapshot = await getDocs(q);
-      lastMonthLeaderboard.innerHTML = "";
-
-      if (snapshot.empty) {
-        lastMonthLeaderboard.innerHTML =
-          `<div class="loading">Aucune donnée pour le mois précédent.</div>`;
-        return;
-      }
-
-      let rank = 1;
-      snapshot.forEach(docSnapshot => {
-        const data = docSnapshot.data();
-        const row = document.createElement("div");
-        row.className = "leaderboard-row";
-        const rankElement = document.createElement("div");
-        rankElement.className = "rank";
-        rankElement.textContent = rank + ".";
-        const playerElement = document.createElement("div");
-        playerElement.className = "player";
-        playerElement.textContent = data.pseudo || "Joueur";
-        const pointsElement = document.createElement("div");
-        pointsElement.className = "points";
-        pointsElement.textContent = `${data.lastMonthTotalDicoPoints || 0} pts`;
-        row.appendChild(rankElement);
-        row.appendChild(playerElement);
-        row.appendChild(pointsElement);
-        lastMonthLeaderboard.appendChild(row);
-        rank++;
-      });
-    } catch (error) {
-      console.error("Erreur classement mois précédent :", error);
-      lastMonthLeaderboard.innerHTML =
-        `<div class="loading">Impossible de charger le classement.</div>`;
-    }
-  }
-
-
-  /* ============================================================
-     RESULTATS DU JOUR (temps réel)
-     ============================================================ */
-
+  
   function startTodayResults() {
     const todayForQuery = getDateString();
-    const q = query(
-      collection(db, RESULTS_COLLECTION),
-      where("date", "==", todayForQuery)
-    );
+	const q = query(
+		collection(db, RESULTS_COLLECTION),
+		where("date", "==", todayForQuery)
+	);
 
-    onSnapshot(q, (snapshot) => {
-      const list = document.getElementById("today-results");
-      const emptyNote = document.getElementById("today-results-empty");
-      list.innerHTML = "";
+	onSnapshot(q, (snapshot) => {
+		const list = document.getElementById("today-results");
+		const emptyNote = document.getElementById("today-results-empty");
+		list.innerHTML = "";
 
-      if (snapshot.empty) {
-        emptyNote.style.display = "block";
-        return;
-      }
+    if (snapshot.empty) {
+      emptyNote.style.display = "block";
+      return;
+    }
 
-      const rows = snapshot.docs
-        .map(d => d.data())
-        .filter(d => d.finished)
-        .sort((a, b) => {
-          const wonA = a.guesses && a.guesses.some(g => g.result === "correct");
-          const wonB = b.guesses && b.guesses.some(g => g.result === "correct");
-          const pointsA = wonA ? Math.max(1, MAX_ATTEMPTS + 1 - a.attempts) : 0;
-          const pointsB = wonB ? Math.max(1, MAX_ATTEMPTS + 1 - b.attempts) : 0;
+    const rows = snapshot.docs
+      .map(d => d.data())
+      .filter(d => d.finished);
 
-          if (pointsB !== pointsA) return pointsB - pointsA; // plus de points d'abord
-          return a.attempts - b.attempts;                     // à égalité, moins d'essais d'abord
-        });
+    if (!rows.length) {
+      emptyNote.style.display = "block";
+      return;
+    }
 
-      if (!rows.length) {
-        emptyNote.style.display = "block";
-        return;
-      }
+    emptyNote.style.display = "none";
 
-      emptyNote.style.display = "none";
+    rows.forEach((d) => {
+      const isYou = d.pseudo === pseudo;
+      const won = d.guesses && d.guesses.some(g => g.result === "correct");
+      const attemptsText = won ? (d.attempts + " essai(s)") : "Échec";
 
-      rows.forEach((d) => {
-        const isYou = d.pseudo === pseudo;
-        const won = d.guesses && d.guesses.some(g => g.result === "correct");
-        const points = won ? Math.max(1, MAX_ATTEMPTS + 1 - d.attempts) : 0;
+      const row = document.createElement("div");
+      row.className = "leaderboard-row";
 
-        const row = document.createElement("div");
-        row.className = "today-result-row";
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "player";
+      nameSpan.textContent = d.pseudo + (isYou ? " (toi)" : "");
 
-        const nameSpan = document.createElement("span");
-        nameSpan.className = "player";
-        nameSpan.textContent = d.pseudo + (isYou ? " (toi)" : "");
+      const attemptsSpan = document.createElement("span");
+      attemptsSpan.textContent = attemptsText;
 
-        const attemptsSpan = document.createElement("span");
-        attemptsSpan.className = "attempts-col";
-        attemptsSpan.textContent = won ? (d.attempts + " essai(s)") : "Échec";
-
-        const pointsSpan = document.createElement("span");
-        pointsSpan.className = "points-col";
-        pointsSpan.textContent = points + " pts";
-
-        row.appendChild(nameSpan);
-        row.appendChild(attemptsSpan);
-        row.appendChild(pointsSpan);
-        list.appendChild(row);
-      });
-    });
+      row.appendChild(nameSpan);
+      row.appendChild(attemptsSpan);
+      list.appendChild(row);
+	  });
+	});
   }
 
   /* ============================================================
@@ -1766,10 +1720,7 @@
       );
       renderBoundsGrid();
       await loadSavedGame();
-      await resetAllPlayersIfNeeded();
       await loadLeaderboard();
-      await loadLastMonthLeaderboard();
-      startTodayResults();
       if (!gameFinished) {
         renderGuessBoxes();
       }
