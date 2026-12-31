@@ -1764,7 +1764,7 @@
 
 		const rows = snapshot.docs
 		  .map(d => d.data())
-		  .filter(d => d.finished)
+		  .filter(d => true)
 		  .map(d => {
 
 			const won = d.guesses &&
