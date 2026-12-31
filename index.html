@@ -1157,7 +1157,7 @@
 		.filter(item => item.result === "after")
 		.sort((a, b) => a.word.localeCompare(b.word, "fr"));
 
-	  const correct = guesses.filter(item => item.result === "correct");
+//	  const correct = guesses.filter(item => item.result === "correct");
 
 	  function ajouterLigne(item, index) {
 
@@ -1208,9 +1208,9 @@
 	  });
 
 	  // TROUVÉ
-	  correct.forEach((item, index) => {
-		ajouterLigne(item, before.length + after.length + index);
-	  });
+//	  correct.forEach((item, index) => {
+//		ajouterLigne(item, before.length + after.length + index);
+//	  });
 	}
 
   /* ============================================================
