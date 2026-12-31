@@ -515,6 +515,75 @@
       border-top: 3px solid #2697c0;
       margin: 12px 0;
     }
+    
+	/* RESULTATS DU JOUR */
+
+	.today-row {
+	  display: grid;
+	  grid-template-columns: 38px minmax(0, 1fr) auto;
+	  align-items: center;
+	  gap: 8px;
+	  padding: 11px 6px;
+	  border-bottom: 1px solid rgba(25, 118, 210, 0.15);
+	}
+
+	.today-row:last-child {
+	  border-bottom: none;
+	}
+
+	.today-rank {
+	  font-size: 17px;
+	  font-weight: bold;
+	  color: #555;
+	  text-align: center;
+	}
+
+	.today-player {
+	  font-weight: bold;
+	  overflow-wrap: anywhere;
+	}
+
+	.today-you {
+	  display: inline-block;
+	  background: #1976d2;
+	  color: white;
+	  font-size: 10px;
+	  padding: 3px 6px;
+	  border-radius: 5px;
+	  margin-left: 5px;
+	  vertical-align: middle;
+	}
+
+	.today-details {
+	  text-align: right;
+	  white-space: nowrap;
+	}
+
+	.today-attempts {
+	  font-size: 12px;
+	  color: #555;
+	}
+
+	.today-points {
+	  font-size: 17px;
+	  font-weight: bold;
+	  color: #1976d2;
+	  margin-left: 8px;
+	}
+
+	.today-failed {
+	  color: #a12222;
+	  font-weight: bold;
+	  font-size: 12px;
+	}
+
+	.today-empty {
+	  text-align: center;
+	  color: #666;
+	  padding: 15px 5px;
+	  font-size: 14px;
+	}
+
   </style>
 </head>
 
@@ -654,7 +723,9 @@
     </div>
     
     <div class="card">
-      <h2 class="section-title">Résultats du jour</h2>
+		<div class="leaderboard-title">
+		  🏆 Résultats du jour
+		</div>
       <div id="today-results"></div>
       <p class="empty-note" id="today-results-empty" style="display:none;">Personne n'a encore joué aujourd'hui.</p>
     </div>
@@ -1674,56 +1745,126 @@
     }
   }
   
-  function startTodayResults() {
-    const todayForQuery = getDateString();
-	const q = query(
+	function startTodayResults() {
+
+	  const todayForQuery = getDateString();
+
+	  const q = query(
 		collection(db, RESULTS_COLLECTION),
 		where("date", "==", todayForQuery)
-	);
+	  );
 
-	onSnapshot(q, (snapshot) => {
+	  onSnapshot(q, (snapshot) => {
+
 		const list = document.getElementById("today-results");
 		const emptyNote = document.getElementById("today-results-empty");
+
 		list.innerHTML = "";
 		emptyNote.style.display = "none";
 
-    if (snapshot.empty) {
-      emptyNote.style.display = "block";
-      return;
-    }
+		const rows = snapshot.docs
+		  .map(d => d.data())
+		  .filter(d => d.finished)
+		  .map(d => {
 
-    const rows = snapshot.docs
-      .map(d => d.data())
-      .filter(d => d.finished);
+			const won = d.guesses &&
+			  d.guesses.some(g => g.result === "correct");
 
-    if (!rows.length) {
-      emptyNote.style.display = "block";
-      return;
-    }
+			const points = won
+			  ? Math.max(1, MAX_ATTEMPTS + 1 - d.attempts)
+			  : 0;
 
-    emptyNote.style.display = "none";
+			return {
+			  ...d,
+			  won,
+			  points
+			};
 
-    rows.forEach((d) => {
-      const isYou = d.pseudo === pseudo;
-      const won = d.guesses && d.guesses.some(g => g.result === "correct");
-      const attemptsText = won ? (d.attempts + " essai(s)") : "Échec";
+		  })
+		  .sort((a, b) => {
 
-      const row = document.createElement("div");
-      row.className = "leaderboard-row";
+			if (a.won !== b.won) {
+			  return b.won - a.won;
+			}
 
-      const nameSpan = document.createElement("span");
-      nameSpan.className = "player";
-      nameSpan.textContent = d.pseudo + (isYou ? " (toi)" : "");
+			return b.points - a.points;
 
-      const attemptsSpan = document.createElement("span");
-      attemptsSpan.textContent = attemptsText;
+		  });
 
-      row.appendChild(nameSpan);
-      row.appendChild(attemptsSpan);
-      list.appendChild(row);
+		if (!rows.length) {
+		  emptyNote.style.display = "block";
+		  return;
+		}
+
+		rows.forEach((d, index) => {
+
+		  const isYou = d.pseudo === pseudo;
+
+		  const row = document.createElement("div");
+		  row.className = "today-row";
+
+		  const rank = document.createElement("div");
+		  rank.className = "today-rank";
+
+		  if (index === 0) {
+			rank.textContent = "🥇";
+		  } else if (index === 1) {
+			rank.textContent = "🥈";
+		  } else if (index === 2) {
+			rank.textContent = "🥉";
+		  } else {
+			rank.textContent = "#" + (index + 1);
+		  }
+
+		  const player = document.createElement("div");
+		  player.className = "today-player";
+
+		  player.textContent = d.pseudo || "Joueur";
+
+		  if (isYou) {
+			const tag = document.createElement("span");
+			tag.className = "today-you";
+			tag.textContent = "TOI";
+			player.appendChild(tag);
+		  }
+
+		  const details = document.createElement("div");
+		  details.className = "today-details";
+
+		  if (d.won) {
+
+			const attempts = document.createElement("span");
+			attempts.className = "today-attempts";
+			attempts.textContent = d.attempts + " essai(s)";
+
+			const points = document.createElement("span");
+			points.className = "today-points";
+			points.textContent = d.points + " pts";
+
+			details.appendChild(attempts);
+			details.appendChild(points);
+
+		  } else {
+
+			const failed = document.createElement("span");
+			failed.className = "today-failed";
+			failed.textContent = "ÉCHEC";
+
+			details.appendChild(failed);
+
+		  }
+
+		  row.appendChild(rank);
+		  row.appendChild(player);
+		  row.appendChild(details);
+
+		  list.appendChild(row);
+
+		});
+
 	  });
-	});
-  }
+
+	}
 
   /* ============================================================
      DEMARRAGE DU JEU
@@ -1758,7 +1899,7 @@
       renderBoundsGrid();
       await loadSavedGame();
       await loadLeaderboard();
-	  startTodayResults();
+      startTodayResults();
       if (!gameFinished) {
         renderGuessBoxes();
       }
