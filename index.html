@@ -707,32 +707,50 @@
       </div>
     </div>
     
-    <!-- ========================= -->
-    <!-- CLASSEMENT -->
-    <!-- ========================= -->
+	<!-- ========================= -->
+	<!-- CLASSEMENT GENERAL -->
+	<!-- ========================= -->
 
-    <div class="card">
-      <div class="leaderboard-title">
-        🏆 Classement
-      </div>
-      <div id="leaderboard">
-        <div class="loading">
-          Chargement...
-        </div>
-      </div>
-    </div>
-    
-    <div class="card">
-		<div class="leaderboard-title">
-		  🏆 Résultats du jour
+	<div class="card">
+	  <div class="leaderboard-title">
+		🏆 Classement général
+	  </div>
+	  <div id="leaderboard">
+		<div class="loading">
+		  Chargement...
 		</div>
-      <div id="today-results"></div>
-      <p class="empty-note" id="today-results-empty" style="display:none;">Personne n'a encore joué aujourd'hui.</p>
-    </div>
+	  </div>
+	</div>
 
-  </div>
+	<!-- ========================= -->
+	<!-- CLASSEMENT DU MOIS -->
+	<!-- ========================= -->
 
-</div>
+	<div class="card">
+	  <div class="leaderboard-title">
+		📅 Classement du mois
+	  </div>
+	  <div id="monthly-leaderboard">
+		<div class="loading">
+		  Chargement...
+		</div>
+	  </div>
+	</div>
+
+	<!-- ========================= -->
+	<!-- CLASSEMENT MOIS PRECEDENT -->
+	<!-- ========================= -->
+
+	<div class="card">
+	  <div class="leaderboard-title">
+		🗓️ Classement du mois précédent
+	  </div>
+	  <div id="previous-month-leaderboard">
+		<div class="loading">
+		  Chargement...
+		</div>
+	  </div>
+	</div>
 
 
 <script type="module">
@@ -1686,6 +1704,7 @@
      CLASSEMENT
      ============================================================ */
   async function loadLeaderboard() {
+	  await loadMonthlyLeaderboards();
     leaderboard.innerHTML = `<div class="loading">Chargement...</div>`;
     try {
       const playersRef = collection(db,PLAYERS_COLLECTION);
@@ -1744,6 +1763,158 @@
          </div>`;
     }
   }
+  
+	  /* ============================================================
+	   CLASSEMENTS MENSUELS
+	   ============================================================ */
+
+	function formatDateForQuery(date) {
+	  const year = date.getFullYear();
+	  const month = String(date.getMonth() + 1).padStart(2, "0");
+	  const day = String(date.getDate()).padStart(2, "0");
+
+	  return `${year}-${month}-${day}`;
+	}
+
+
+	async function loadMonthlyLeaderboards() {
+
+	  async function loadMonth(startDate, endDate, elementId) {
+
+		const container = document.getElementById(elementId);
+
+		container.innerHTML =
+		  `<div class="loading">Chargement...</div>`;
+
+		try {
+
+		  const q = query(
+			collection(db, RESULTS_COLLECTION),
+			where("date", ">=", startDate),
+			where("date", "<=", endDate)
+		  );
+
+		  const snapshot = await getDocs(q);
+
+		  const totals = new Map();
+
+		  snapshot.forEach(docSnapshot => {
+
+			const data = docSnapshot.data();
+
+			if (!data.finished) return;
+
+			const pseudo = data.pseudo || "Joueur";
+
+			const points = data.won
+			  ? Math.max(1, MAX_ATTEMPTS + 1 - (data.attempts || 0))
+			  : 0;
+
+			if (!totals.has(pseudo)) {
+			  totals.set(pseudo, 0);
+			}
+
+			totals.set(
+			  pseudo,
+			  totals.get(pseudo) + points
+			);
+
+		  });
+
+		  container.innerHTML = "";
+
+		  const classement = Array.from(totals.entries())
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 50);
+
+		  if (classement.length === 0) {
+
+			container.innerHTML =
+			  `<div class="loading">
+				 Aucun joueur pour le moment.
+			   </div>`;
+
+			return;
+		  }
+
+		  classement.forEach(([pseudo, points], index) => {
+
+			const row = document.createElement("div");
+			row.className = "leaderboard-row";
+
+			const rankElement = document.createElement("div");
+			rankElement.className = "rank";
+			rankElement.textContent = (index + 1) + ".";
+
+			const playerElement = document.createElement("div");
+			playerElement.className = "player";
+			playerElement.textContent = pseudo;
+
+			const pointsElement = document.createElement("div");
+			pointsElement.className = "points";
+			pointsElement.textContent = `${points} pts`;
+
+			row.appendChild(rankElement);
+			row.appendChild(playerElement);
+			row.appendChild(pointsElement);
+
+			container.appendChild(row);
+
+		  });
+
+		} catch (error) {
+
+		  console.error("Erreur classement mensuel :", error);
+
+		  container.innerHTML =
+			`<div class="loading">
+			   Impossible de charger le classement.
+			 </div>`;
+		}
+	  }
+
+
+	  const now = new Date();
+
+	  // Mois en cours
+	  const currentStart = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		1
+	  );
+
+	  const currentEnd = new Date(
+		now.getFullYear(),
+		now.getMonth() + 1,
+		0
+	  );
+
+	  // Mois précédent
+	  const previousStart = new Date(
+		now.getFullYear(),
+		now.getMonth() - 1,
+		1
+	  );
+
+	  const previousEnd = new Date(
+		now.getFullYear(),
+		now.getMonth(),
+		0
+	  );
+
+	  await loadMonth(
+		formatDateForQuery(currentStart),
+		formatDateForQuery(currentEnd),
+		"monthly-leaderboard"
+	  );
+
+	  await loadMonth(
+		formatDateForQuery(previousStart),
+		formatDateForQuery(previousEnd),
+		"previous-month-leaderboard"
+	  );
+
+	}
   
 	function startTodayResults() {
 
