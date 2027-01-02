@@ -1751,7 +1751,7 @@ async function loadLeaderboard() {
 
       row.innerHTML = `
         <div class="rank">${index + 1}.</div>
-        <div class="player">${escapeHtml(d.pseudo || "Joueur")}</div>
+        <div class="player">${d.pseudo || "Joueur"}</div>
         <div class="points">${d.points} pts</div>
       `;
 
@@ -1931,6 +1931,7 @@ async function loadLeaderboard() {
 	  onSnapshot(q, (snapshot) => {
 
 		const list = document.getElementById("today-results");
+		if (!list) return;
 		const emptyNote = document.getElementById("today-results-empty");
 
 		list.innerHTML = "";
