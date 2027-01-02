@@ -2074,6 +2074,7 @@ async function loadLeaderboard() {
       renderBoundsGrid();
       await loadSavedGame();
       await loadLeaderboard();
+	  await loadMonthlyLeaderboards();
       startTodayResults();
       if (!gameFinished) {
         renderGuessBoxes();
