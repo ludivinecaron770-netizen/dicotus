@@ -1730,6 +1730,7 @@
       let rank = 1;
       snapshot.forEach(docSnapshot => {
         const data = docSnapshot.data();
+		if ((data.totalDicoPoints || 0) <= 0) return;
         const row = document.createElement("div");
         row.className = "leaderboard-row";
         const rankElement = document.createElement("div");
