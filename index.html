@@ -708,12 +708,12 @@
     </div>
     
 	<!-- ========================= -->
-	<!-- CLASSEMENT GENERAL -->
+	<!-- CLASSEMENT DU JOUR -->
 	<!-- ========================= -->
 
 	<div class="card">
 	  <div class="leaderboard-title">
-		🏆 Classement général
+		🏆 Classement du jour
 	  </div>
 	  <div id="leaderboard">
 		<div class="loading">
@@ -1703,67 +1703,69 @@
   /* ============================================================
      CLASSEMENT
      ============================================================ */
-  async function loadLeaderboard() {
-	  await loadMonthlyLeaderboards();
-    leaderboard.innerHTML = `<div class="loading">Chargement...</div>`;
-    try {
-      const playersRef = collection(db,PLAYERS_COLLECTION);
-      const q =
-        query(
-          playersRef,
-          orderBy(
-            "totalDicoPoints",
-            "desc"
-          ),
-          limit(50)
-        );
-      const snapshot = await getDocs(q);
-      leaderboard.innerHTML = "";
-      if (snapshot.empty) {
-        leaderboard.innerHTML =
-          `<div class="loading">
-             Aucun joueur pour le moment.
-           </div>`;
-        return;
-      }
+async function loadLeaderboard() {
+  leaderboard.innerHTML =
+    `<div class="loading">Chargement...</div>`;
 
-      let rank = 1;
-      snapshot.forEach(docSnapshot => {
-        const data = docSnapshot.data();
-		if ((data.totalDicoPoints || 0) <= 0) return;
-        const row = document.createElement("div");
-        row.className = "leaderboard-row";
-        const rankElement = document.createElement("div");
-        rankElement.className = "rank";
-        rankElement.textContent = rank + ".";
-        const playerElement = document.createElement("div");
-        playerElement.className = "player";
-        playerElement.textContent = data.pseudo || "Joueur";
-        const pointsElement = document.createElement("div");
-        pointsElement.className = "points";
-        pointsElement.textContent = `${data.totalDicoPoints || 0} pts`;
-        row.appendChild(
-          rankElement
-        );
-        row.appendChild(
-          playerElement
-        );
-        row.appendChild(
-          pointsElement
-        );
-        leaderboard.appendChild(row);
-        rank++;
-      });
-    } catch (error) {
-        console.error("Erreur classement :",
-        error
+  try {
+    const q = query(
+      collection(db, RESULTS_COLLECTION),
+      where("date", "==", getDateString())
+    );
+
+    const snapshot = await getDocs(q);
+
+    const rows = snapshot.docs
+      .map(doc => doc.data())
+      .filter(d => d.finished)
+      .map(d => {
+        const won = d.won === true;
+        const points = won
+          ? Math.max(1, MAX_ATTEMPTS + 1 - d.attempts)
+          : 0;
+
+        return {
+          pseudo: d.pseudo,
+          attempts: d.attempts || 0,
+          points
+        };
+      })
+      .sort((a, b) =>
+        b.points - a.points ||
+        a.attempts - b.attempts
       );
+
+    leaderboard.innerHTML = "";
+
+    if (!rows.length) {
       leaderboard.innerHTML =
         `<div class="loading">
-           Impossible de charger le classement.
-         </div>`;
+          Personne n'a encore terminé sa partie aujourd'hui.
+        </div>`;
+      return;
     }
+
+    rows.forEach((d, index) => {
+      const row = document.createElement("div");
+      row.className = "leaderboard-row";
+
+      row.innerHTML = `
+        <div class="rank">${index + 1}.</div>
+        <div class="player">${escapeHtml(d.pseudo || "Joueur")}</div>
+        <div class="points">${d.points} pts</div>
+      `;
+
+      leaderboard.appendChild(row);
+    });
+
+  } catch (error) {
+    console.error("Erreur classement :", error);
+    leaderboard.innerHTML =
+      `<div class="loading">
+        Impossible de charger le classement.
+      </div>`;
   }
+}
   
 	  /* ============================================================
 	   CLASSEMENTS MENSUELS
